@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "892216989335",
+    "project_id": "saarthi-90184",
+    "storage_bucket": "saarthi-90184.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:892216989335:android:5b9c9f4aa949fe015c7bd2",
+        "android_client_info": {
+          "package_name": "com.saarthi.health"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBGXI83oBPJvHkHx4wiruHBGCbr46veIfs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

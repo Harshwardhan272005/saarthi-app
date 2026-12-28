@@ -1,17 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
 
-import 'firebase_options.dart';
 import 'auth/login_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/bookings_screen.dart';
 import 'screens/profile_screen.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-
+void main() {
   runApp(const GozioHealthApp());
 }
 
@@ -85,7 +79,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Header
                     Row(
                       children: [
                         Container(
@@ -140,10 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 30),
-
-                    // Welcome
                     const Text(
                       'Hello, Welcome! 👋',
                       style: TextStyle(
@@ -157,10 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       'How can we help you today?',
                       style: TextStyle(fontSize: 15, color: Color(0xFF8291A3)),
                     ),
-
                     const SizedBox(height: 22),
-
-                    // Search
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       decoration: BoxDecoration(
@@ -189,10 +176,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 28),
-
-                    // Quick Access
                     const Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -214,10 +198,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 16),
-
-                    // Service Cards
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -280,10 +261,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         );
                       },
                     ),
-
                     const SizedBox(height: 27),
-
-                    // Explore Banner
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(21),
@@ -358,10 +336,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
-
                     const SizedBox(height: 25),
-
-                    // Information
                     const Text(
                       'Healthcare Made Simple',
                       style: TextStyle(
@@ -389,8 +364,6 @@ class _HomeScreenState extends State<HomeScreen> {
           : selectedIndex == 2
           ? const BookingsScreen()
           : const ProfileScreen(),
-
-      // Bottom Navigation
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,
         onDestinationSelected: (index) {

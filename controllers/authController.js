@@ -385,9 +385,12 @@ const login = async (req, res) => {
 
     try {
         const [users] = await db.query(
-            "SELECT * FROM users WHERE email = ?",
-            [email]
+         `SELECT id, full_name, phone, email, password_hash
+          FROM users
+         WHERE email = ?`,
+        [email]
         );
+        
 
         if (users.length === 0) {
             return res.status(401).json({

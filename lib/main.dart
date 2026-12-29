@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'auth/login_screen.dart';
+import 'screens/login_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/bookings_screen.dart';
 import 'screens/profile_screen.dart';

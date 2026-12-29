@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'forgot_email_screen.dart';
 import 'registration_screen.dart';
+import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -46,20 +47,68 @@ class _LoginScreenState extends State<LoginScreen> {
     return null;
   }
 
-  void login() {
-    FocusScope.of(context).unfocus();
+  Future<void> login() async {
+  FocusScope.of(context).unfocus();
 
-    if (!_formKey.currentState!.validate()) {
-      return;
+  if (!_formKey.currentState!.validate()) {
+    return;
+  }
+
+  setState(() {
+    isLoading = true;
+  });
+
+  try {
+    final response = await AuthService.login(
+      emailController.text.trim(),
+      passwordController.text,
+    );
+
+    if (!mounted) return;
+
+    if (response['success'] == true) {
+      final user = response['user'];
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Welcome, ${user['fullName']}!',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      // Dashboard navigation will be added
+      // when your dashboard screen is ready.
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            response['message'] ?? 'Login failed',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
+  } catch (error) {
+    if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Login backend integration is pending.'),
-        backgroundColor: Color(0xFF087E8B),
+        content: Text(
+          'Unable to connect to the server. Try again.',
+        ),
+        backgroundColor: Colors.red,
       ),
     );
+  } finally {
+    if (mounted) {
+      setState(() {
+        isLoading = false;
+      });
+    }
   }
+}
 
   @override
   void dispose() {

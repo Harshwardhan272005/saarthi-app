@@ -1,7 +1,10 @@
+
 import 'package:flutter/material.dart';
 
 import 'forgot_email_screen.dart';
+import 'forgot_password_screen.dart';
 import 'registration_screen.dart';
+import 'home_screen.dart';
 import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -33,7 +36,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
 
     if (!emailRegex.hasMatch(email)) {
-      return 'Please enter a valid email address';
+      return 'Invalid email. Please check your email.';
     }
 
     return null;
@@ -48,67 +51,89 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> login() async {
-  FocusScope.of(context).unfocus();
+    FocusScope.of(context).unfocus();
 
-  if (!_formKey.currentState!.validate()) {
-    return;
-  }
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
 
-  setState(() {
-    isLoading = true;
-  });
+    setState(() {
+      isLoading = true;
+    });
 
-  try {
-    final response = await AuthService.login(
-      emailController.text.trim(),
-      passwordController.text,
-    );
-
-    if (!mounted) return;
-
-    if (response['success'] == true) {
-      final user = response['user'];
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Welcome, ${user['fullName']}!',
-          ),
-          backgroundColor: Colors.green,
-        ),
+    try {
+      final response = await AuthService.login(
+        emailController.text.trim(),
+        passwordController.text,
       );
 
-      // Dashboard navigation will be added
-      // when your dashboard screen is ready.
-    } else {
+      if (!mounted) return;
+
+      if (response['success'] == true) {
+        final user = response['user'];
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Welcome, ${user['fullName']}!',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const HomeScreen(),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              response['message'] ?? 'Login failed',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        const SnackBar(
           content: Text(
-            response['message'] ?? 'Login failed',
+            'Unable to connect to the server. Try again.',
           ),
           backgroundColor: Colors.red,
         ),
       );
-    }
-  } catch (error) {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Unable to connect to the server. Try again.',
-        ),
-        backgroundColor: Colors.red,
-      ),
-    );
-  } finally {
-    if (mounted) {
-      setState(() {
-        isLoading = false;
-      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
-}
+
+  void openForgotEmail() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ForgotEmailScreen(),
+      ),
+    );
+  }
+
+  void openForgotPassword() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ForgotPasswordScreen(),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -123,7 +148,10 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: const Color(0xFFF5F8FC),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 30),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 25,
+            vertical: 30,
+          ),
           child: Form(
             key: _formKey,
             child: Column(
@@ -174,7 +202,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const Text(
                   'Login to access your healthcare dashboard.',
-                  style: TextStyle(fontSize: 14, color: Color(0xFF8291A3)),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF8291A3),
+                  ),
                 ),
 
                 const SizedBox(height: 35),
@@ -212,14 +243,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const ForgotEmailScreen(),
-                        ),
-                      );
-                    },
+                    onPressed: isLoading ? null : openForgotEmail,
                     child: const Text(
                       'Forgot Email?',
                       style: TextStyle(
@@ -304,15 +328,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const Spacer(),
 
                     TextButton(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Forgot Password screen will be added next.',
-                            ),
-                          ),
-                        );
-                      },
+                      onPressed: isLoading ? null : openForgotPassword,
                       child: const Text(
                         'Forgot Password?',
                         style: TextStyle(
@@ -368,7 +384,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     children: [
                       const Text(
                         "Don't have an account? ",
-                        style: TextStyle(color: Color(0xFF8291A3)),
+                        style: TextStyle(
+                          color: Color(0xFF8291A3),
+                        ),
                       ),
 
                       GestureDetector(
@@ -376,7 +394,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => const RegistrationScreen(),
+                              builder: (context) =>
+                                  const RegistrationScreen(),
                             ),
                           );
                         },

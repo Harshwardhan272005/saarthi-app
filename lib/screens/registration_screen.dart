@@ -1,3 +1,4 @@
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -22,9 +23,17 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
 
-  // Replace with your laptop's current IPv4 address.
-  // Android emulator: http://10.0.2.2:3000
   static const String baseUrl = 'http://192.168.1.7:3000';
+
+  static const int resendDuration = 30;
+  static const int otpValidityDuration = 300;
+
+  Timer? otpTimer;
+
+  int resendSeconds = 0;
+  int otpValiditySeconds = 0;
+
+  bool isOtpExpired = false;
 
   bool obscurePassword = true;
   bool obscureConfirmPassword = true;
@@ -47,13 +56,67 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   @override
   void dispose() {
+    otpTimer?.cancel();
+
     nameController.dispose();
     emailController.dispose();
     phoneController.dispose();
     otpController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
+
     super.dispose();
+  }
+
+  String formatTime(int seconds) {
+    final minutes = seconds ~/ 60;
+    final remainingSeconds = seconds % 60;
+
+    return '${minutes.toString().padLeft(2, '0')}:'
+        '${remainingSeconds.toString().padLeft(2, '0')}';
+  }
+
+  void startOtpTimers() {
+    otpTimer?.cancel();
+
+    setState(() {
+      resendSeconds = resendDuration;
+      otpValiditySeconds = otpValidityDuration;
+      isOtpExpired = false;
+    });
+
+    otpTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+
+        setState(() {
+          if (resendSeconds > 0) {
+            resendSeconds--;
+          }
+
+          if (otpValiditySeconds > 0) {
+            otpValiditySeconds--;
+          }
+
+          if (otpValiditySeconds <= 0) {
+            isOtpExpired = true;
+            timer.cancel();
+          }
+        });
+      },
+    );
+  }
+
+  void stopOtpTimers() {
+    otpTimer?.cancel();
+
+    resendSeconds = 0;
+    otpValiditySeconds = 0;
+    isOtpExpired = false;
   }
 
   void calculatePasswordStrength(String password) {
@@ -145,12 +208,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     return error.toString().replaceFirst('Exception: ', '');
   }
 
-  // Reset verification whenever the email changes.
+  bool isValidEmail(String email) {
+    return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+        .hasMatch(email);
+  }
+
   void resetEmailVerification() {
     if (otpSent ||
         isEmailVerified ||
         verificationToken.isNotEmpty) {
       setState(() {
+        stopOtpTimers();
+
         isEmailVerified = false;
         verifiedEmail = '';
         verificationToken = '';
@@ -161,15 +230,20 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     }
   }
 
-  // STEP 1: Send OTP
+  // STEP 1: Send or resend OTP
   Future<void> sendOtp() async {
     if (isSendingOtp || isRegistering) return;
 
+    if (otpSent && resendSeconds > 0) {
+      return;
+    }
+
     final email = emailController.text.trim().toLowerCase();
 
-    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-        .hasMatch(email)) {
-      showMessage('Enter a valid email address');
+    if (!isValidEmail(email)) {
+      showMessage(
+        'Invalid email. Please check your email.',
+      );
       return;
     }
 
@@ -200,6 +274,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         otpController.clear();
       });
 
+      startOtpTimers();
+
       showMessage(
         data['message'] ?? 'OTP sent successfully',
         success: true,
@@ -215,7 +291,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     }
   }
 
-  // STEP 2: Verify OTP and save verification token
+  // STEP 2: Verify OTP
   Future<void> verifyOtp() async {
     if (isVerifyingOtp || isRegistering) return;
 
@@ -224,6 +300,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
     if (!otpSent || otpEmail != email) {
       showMessage('Please send OTP first');
+      return;
+    }
+
+    if (isOtpExpired || otpValiditySeconds <= 0) {
+      showMessage('OTP has expired. Please request a new OTP.');
       return;
     }
 
@@ -260,10 +341,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         return;
       }
 
+      otpTimer?.cancel();
+
       setState(() {
         isEmailVerified = true;
         verifiedEmail = email;
         verificationToken = token;
+        resendSeconds = 0;
+        otpValiditySeconds = 0;
       });
 
       showMessage(
@@ -281,7 +366,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     }
   }
 
-  // STEP 3: Register user using verification token
+  // STEP 3: Register user
   Future<void> registerUser() async {
     if (isRegistering) return;
 
@@ -408,8 +493,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           child: Form(
             key: _formKey,
             child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'Create Account',
@@ -418,9 +502,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-
                 const SizedBox(height: 8),
-
                 const Text(
                   'Register to get started with Saarthi',
                   style: TextStyle(
@@ -428,7 +510,6 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     fontSize: 15,
                   ),
                 ),
-
                 const SizedBox(height: 30),
 
                 // Full Name
@@ -440,8 +521,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     Icons.person_outline,
                   ),
                   validator: (value) {
-                    if (value == null ||
-                        value.trim().isEmpty) {
+                    if (value == null || value.trim().isEmpty) {
                       return 'Enter your full name';
                     }
 
@@ -469,10 +549,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   },
                   validator: (value) {
                     if (value == null ||
-                        !RegExp(
-                          r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                        ).hasMatch(value.trim())) {
-                      return 'Enter a valid email';
+                        !isValidEmail(value.trim())) {
+                      return 'Invalid email. Please check your email.';
                     }
 
                     return null;
@@ -488,7 +566,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     onPressed:
                         isSendingOtp ||
                                 isRegistering ||
-                                isEmailVerified
+                                isEmailVerified ||
+                                (otpSent && resendSeconds > 0)
                             ? null
                             : sendOtp,
                     child: Text(
@@ -496,9 +575,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           ? 'Sending OTP...'
                           : isEmailVerified
                               ? 'Email Verified'
-                              : otpSent
-                                  ? 'Resend OTP'
-                                  : 'Verify your email',
+                              : otpSent && resendSeconds > 0
+                                  ? 'Resend OTP in ${formatTime(resendSeconds)}'
+                                  : otpSent
+                                      ? 'Resend OTP'
+                                      : 'Verify your email',
                       style: TextStyle(
                         color: primaryColor,
                       ),
@@ -514,12 +595,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
                     color: lightTeal,
-                    borderRadius:
-                        BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(15),
                   ),
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
@@ -529,15 +608,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 : Icons.mark_email_unread_outlined,
                             color: primaryColor,
                           ),
-
                           const SizedBox(width: 10),
-
                           const Text(
                             'Email Verification',
                             style: TextStyle(
                               fontSize: 17,
-                              fontWeight:
-                                  FontWeight.bold,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ],
@@ -550,14 +626,43 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         style: TextStyle(fontSize: 13),
                       ),
 
+                      if (otpSent && !isEmailVerified) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.timer_outlined,
+                              size: 18,
+                              color: Colors.black54,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                isOtpExpired
+                                    ? 'OTP expired. Request a new OTP.'
+                                    : 'OTP valid for ${formatTime(otpValiditySeconds)}',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: isOtpExpired
+                                      ? Colors.red
+                                      : Colors.black87,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+
                       const SizedBox(height: 15),
 
                       TextFormField(
                         controller: otpController,
                         enabled: !isEmailVerified &&
-                            !isRegistering,
-                        keyboardType:
-                            TextInputType.number,
+                            !isRegistering &&
+                            otpSent &&
+                            !isOtpExpired,
+                        keyboardType: TextInputType.number,
                         maxLength: 6,
                         decoration: InputDecoration(
                           hintText: 'Enter 6-digit OTP',
@@ -565,8 +670,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           filled: true,
                           fillColor: Colors.white,
                           border: OutlineInputBorder(
-                            borderRadius:
-                                BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(10),
                             borderSide: BorderSide.none,
                           ),
                         ),
@@ -579,7 +683,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         child: ElevatedButton(
                           onPressed: isVerifyingOtp ||
                                   isEmailVerified ||
-                                  isRegistering
+                                  isRegistering ||
+                                  !otpSent ||
+                                  isOtpExpired
                               ? null
                               : verifyOtp,
                           style: ElevatedButton.styleFrom(
@@ -587,8 +693,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             foregroundColor: Colors.white,
                             disabledBackgroundColor:
                                 Colors.grey.shade300,
-                            padding:
-                                const EdgeInsets.symmetric(
+                            padding: const EdgeInsets.symmetric(
                               vertical: 14,
                             ),
                           ),
@@ -597,7 +702,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 ? 'Email Verified ✓'
                                 : isVerifyingOtp
                                     ? 'Verifying...'
-                                    : 'Verify OTP',
+                                    : isOtpExpired
+                                        ? 'OTP Expired'
+                                        : 'Verify OTP',
                           ),
                         ),
                       ),
@@ -619,8 +726,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   ).copyWith(counterText: ''),
                   validator: (value) {
                     if (value == null ||
-                        !RegExp(r'^\d{10}$')
-                            .hasMatch(value.trim())) {
+                        !RegExp(r'^\d{10}$').hasMatch(value.trim())) {
                       return 'Enter a valid 10-digit mobile number';
                     }
 
@@ -647,15 +753,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       ),
                       onPressed: () {
                         setState(() {
-                          obscurePassword =
-                              !obscurePassword;
+                          obscurePassword = !obscurePassword;
                         });
                       },
                     ),
                   ),
                   validator: (value) {
-                    if (value == null ||
-                        value.length < 8) {
+                    if (value == null || value.length < 8) {
                       return 'Password must be at least 8 characters';
                     }
 
@@ -665,8 +769,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
                     if (!RegExp(r'[A-Z]').hasMatch(value) ||
                         !RegExp(r'[0-9]').hasMatch(value) ||
-                        !RegExp(r'[^A-Za-z0-9]')
-                            .hasMatch(value)) {
+                        !RegExp(r'[^A-Za-z0-9]').hasMatch(value)) {
                       return 'Use uppercase, number and special character';
                     }
 
@@ -680,12 +783,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 LinearProgressIndicator(
                   value: passwordStrength,
                   minHeight: 5,
-                  borderRadius:
-                      BorderRadius.circular(10),
-                  backgroundColor:
-                      Colors.grey.shade300,
-                  valueColor:
-                      AlwaysStoppedAnimation<Color>(
+                  borderRadius: BorderRadius.circular(10),
+                  backgroundColor: Colors.grey.shade300,
+                  valueColor: AlwaysStoppedAnimation<Color>(
                     passwordStrengthColor,
                   ),
                 ),
@@ -753,8 +853,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           });
                         },
                   activeColor: primaryColor,
-                  controlAffinity:
-                      ListTileControlAffinity.leading,
+                  controlAffinity: ListTileControlAffinity.leading,
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
                     'I agree to the Terms and Conditions',
@@ -773,13 +872,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                       foregroundColor: Colors.white,
-                      padding:
-                          const EdgeInsets.symmetric(
+                      padding: const EdgeInsets.symmetric(
                         vertical: 17,
                       ),
                       shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                     child: isRegistering
